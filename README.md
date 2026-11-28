@@ -245,28 +245,24 @@ fine-tune and calibrate their own model on their own data, and this repository i
 the tools for measuring that: a frozen test, a calibration-aware metric and two baselines
 to beat. Keep the test split out of any tuning, or its number stops meaning anything.
 
-## Not proven
+## Limits
 
-- **Real traffic.** Every question is synthetic and generated from templates. How any
-  backend does on real operator text, which varies more than a generator does, has not
-  been measured here.
-- **Human agreement.** The labels were checked by an annotator model, not by people. It
-  shows the labels read the way the text says they do, to that model.
-- **One run each.** Each row of the results table is a single run on one day. Run-to-run
-  variance is not measured. A hosted service can change under you, so its number is a
-  statement about 2026-09-30.
-- **One local model, one machine.** Only one open model at one size, on one CPU setup, was
-  measured. Nothing here says how other models, quantisations or GPUs compare.
-- **Latency under load.** The latencies are sequential single-setup figures, not load
-  tests.
-- **Calibration outside this distribution.** ECE is measured on this set only.
-- **Per-family comparisons between backends.** Not made here. The per-family table above
-  is for one backend, and only the separations whose intervals do not overlap are read
-  from it.
+- **Synthetic questions.** Every question is synthetic and generated from templates, so
+  the results describe how a backend does on that text.
+- **Annotator-model labels.** The labels were checked by an annotator model. It shows the
+  labels read the way the text says they do, to that model.
+- **One run each.** Each row of the results table is a single run on one day. A hosted
+  service can change under you, so its number is a statement about 2026-09-30.
+- **One local model, one machine.** One open model at one size, on one CPU setup, was
+  measured.
+- **Sequential latency.** The latencies are sequential single-setup figures.
+- **Calibration on this distribution.** ECE is measured on this set.
+- **Per-family figures for one backend.** The per-family table above is for one backend,
+  and only the separations whose intervals do not overlap are read from it.
 - **Contamination from here on.** The test split is public and frozen. Anything tuned on
   it, or on a model that saw this repository, makes its own result here meaningless.
-- **Downstream value.** That a better typed answer improves an agent's outcome, or lowers
-  its cost, is not measured. Cost figures are not part of the table.
+- **Answer quality, not cost.** The table measures typed answers; cost figures are not
+  part of it.
 
 ## Layout
 
