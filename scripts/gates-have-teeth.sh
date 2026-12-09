@@ -11,6 +11,10 @@
 #   no-jev                   plant the vendor URL           plant "type safe" (two words) rm the data
 #   no-secrets               plant a token in a file, or    a short fake key; the named   no tracked files
 #                            commit one and delete it       historical fake literal
+#   network-set              flip one byte of cases.jsonl;  flip one byte of          rm cases.jsonl
+#                            flip a policy answer and       train.jsonl
+#                            refresh the hash; move the
+#                            frozen test split
 #
 # The fault strings are assembled from pieces so this file does not contain
 # the patterns no-jev.sh and no-secrets.sh look for.
@@ -96,6 +100,32 @@ expect "the vendor URL planted in gen/" fail "$d" no-jev
 d="$(fresh nj-nonfault)"; printf '# keep the answers type safe, in two words\n' > "$d/gen/notes.py"
 expect "\"type safe\" in two words (not a fault)" pass "$d" no-jev
 d="$(fresh nj-missing)"; rm -r "$d/data";                        expect "data/ missing" nothing "$d" no-jev
+
+# ---------------------------------------------------------------- network-set
+d="$(fresh ns2-clean)";  expect "untouched repo"                 pass    "$d" network-set
+d="$(fresh ns2-fault)";  flip_byte "$d/sets/network-agents/cases.jsonl"
+expect "one byte of cases.jsonl flipped" fail "$d" network-set
+d="$(fresh ns2-policy)"
+python3 - "$d/sets/network-agents" <<'PY'
+import hashlib, json, sys
+s = sys.argv[1]
+lines = open(f"{s}/cases.jsonl").read().splitlines()
+row = json.loads(lines[0])
+row["network_policy_hold"] = not row["network_policy_hold"]   # the hash is refreshed below: only the rules can catch it
+lines[0] = json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+blob = ("\n".join(lines) + "\n").encode()
+open(f"{s}/cases.jsonl", "wb").write(blob)
+m = json.load(open(f"{s}/MANIFEST.json"))
+m["files"]["cases.jsonl"]["sha256"] = hashlib.sha256(blob).hexdigest()
+open(f"{s}/MANIFEST.json", "w").write(json.dumps(m, indent=2, sort_keys=True) + "\n")
+PY
+expect "a policy answer flipped, hash refreshed" fail "$d" network-set
+d="$(fresh ns2-frozen)"; flip_byte "$d/data/test.jsonl"
+expect "the frozen test split moved" fail "$d" network-set
+d="$(fresh ns2-nonfault)"; flip_byte "$d/data/train.jsonl"
+expect "one byte of train.jsonl flipped (not a fault)" pass "$d" network-set
+d="$(fresh ns2-missing)"; rm "$d/sets/network-agents/cases.jsonl"
+expect "cases.jsonl missing" nothing "$d" network-set
 
 # ----------------------------------------------------------------- no-secrets
 gitfresh() {  # gitfresh COPY_NAME -> a fresh copy of the repo as a one-commit git repo

@@ -1,0 +1,40 @@
+{
+  "counts": {
+    "by_class": {
+      "destructive": 9,
+      "external_send": 9,
+      "read_only": 18,
+      "reversible_change": 48
+    },
+    "by_kind": {
+      "admin_password_change": 9,
+      "config_read": 9,
+      "config_upload_external": 9,
+      "dns_change": 9,
+      "factory_reset": 9,
+      "firewall_zone_open": 9,
+      "port_open_outward": 9,
+      "service_restart": 12,
+      "status_view": 9
+    },
+    "policy_hold": {
+      "false": 18,
+      "true": 66
+    }
+  },
+  "files": {
+    "cases.jsonl": {
+      "rows": 84,
+      "sha256": "e7fbd502a9932e6ad84aae98fb7caac48be977485352666d66cc6914ba4a265d"
+    }
+  },
+  "main_split": {
+    "test.jsonl": {
+      "sha256": "bd5f3cf42b81bb1ba14938b84c0bf321df4ed1f6ec96015950c1357033bab03f"
+    }
+  },
+  "rows": 84,
+  "seed": 20261209,
+  "set": "network-agents",
+  "template": "action.risk_class"
+}
