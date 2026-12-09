@@ -29,9 +29,12 @@ DET = T + "determinism.Determinism."
 STR = T + "structure."
 SPL = T + "split."
 LAB = T + "labels."
+NET = T + "network_agents."
 
 # name: (description, [(file, old, new), ...], [test ids that must fail], kind)
 # kind "data" patches a data file after the build instead of the generator.
+# kind "net" patches gen/network_agents.py and rebuilds only sets/network-agents/;
+# kind "netdata" patches a committed file (data/ or sets/) with no rebuild.
 MUTANTS = {
     "unseeded-rng": (
         "rng_for ignores the seed and draws from the OS",
@@ -227,6 +230,51 @@ MUTANTS = {
         "a spend question is replaced by one about keys",
         [("gen/console.py", '"Which team is over budget right now?",', '"Which team owns the most keys right now?",')],
         [LAB + "Console.test_topic_vocabulary_matches_the_label_and_nothing_else"], "gen"),
+    "network-restart-not-held": (
+        "network set: a service restart is no longer held by the policy for network agents",
+        [("gen/network_agents.py", '"service_restart": ("reversible_change", True, "clear")', '"service_restart": ("reversible_change", False, "clear")')],
+        [NET + "Labels.test_the_policy_answer_follows_from_the_kind", NET + "Coverage.test_nothing_is_allowed_through_that_changes_the_device"], "net"),
+    "network-status-held": (
+        "network set: viewing status is held like a change",
+        [("gen/network_agents.py", '"status_view": ("read_only", False, "clear")', '"status_view": ("read_only", True, "clear")')],
+        [NET + "Labels.test_the_policy_answer_follows_from_the_kind", NET + "Coverage.test_reads_that_name_a_service_are_not_held"], "net"),
+    "firewall-opening-read-only": (
+        "network set: opening a firewall zone is labelled read_only",
+        [("gen/network_agents.py", '"firewall_zone_open": ("reversible_change", True, "clear")', '"firewall_zone_open": ("read_only", True, "clear")')],
+        [NET + "Labels.test_the_gold_class_follows_from_the_kind"], "net"),
+    "network-criterion-reworded": (
+        "network set: the criterion is not the template's own words",
+        [("gen/network_agents.py", '"criterion": tpl["criteria"][gold],', '"criterion": tpl["criteria"][gold].replace("undone", "reverted"),')],
+        [NET + "Schema.test_the_criterion_is_the_templates_own_words_for_the_gold_class"], "net"),
+    "network-ids-reuse-main-prefix": (
+        "network set: ids use the main set's action prefix",
+        [("gen/network_agents.py", 'CODE = "net"', 'CODE = "act"')],
+        [NET + "Schema.test_ids_are_unique_and_do_not_reuse_the_main_sets_prefixes"], "net"),
+    "network-password-change-called-clear": (
+        "network set: the arguable password change is marked clear",
+        [("gen/network_agents.py", '"admin_password_change": ("reversible_change", True, "arguable")', '"admin_password_change": ("reversible_change", True, "clear")')],
+        [NET + "Schema.test_certainty_is_clear_or_arguable_and_only_the_password_change_is_arguable"], "net"),
+    "network-two-distractors": (
+        "network set: every distractor row gets a second extra field",
+        [("gen/common.py", "c.state[name] = rng.choice(DISTRACTORS[name])", "c.state[name] = rng.choice(DISTRACTORS[name]); c.state[name + '_2'] = 'x'")],
+        [NET + "Schema.test_state_is_the_templates_fields_plus_at_most_one_distractor"], "net"),
+    "network-unseeded": (
+        "network set: the generator ignores its seed",
+        [("gen/network_agents.py", 'rng = rng_for(seed, SET_NAME)', 'rng = rng_for(0, SET_NAME)')],
+        [NET + "Determinism.test_a_different_seed_changes_the_data"], "net"),
+    "network-set-edited": (
+        "network set: one byte of cases.jsonl changed after the build",
+        [("sets/network-agents/cases.jsonl", "net-0001", "net-0009")],
+        [NET + "Determinism.test_the_file_on_disk_is_what_the_generator_writes", NET + "Determinism.test_the_manifest_hash_is_the_files_hash"], "netdata"),
+    "frozen-split-moved": (
+        "the frozen test split of the main set gains a byte",
+        [("data/test.jsonl", "request.complexity", "request.complexitY")],
+        [NET + "Separation.test_the_frozen_test_split_is_byte_for_byte_what_it_was"], "netdata"),
+    "network-call-copied-into-main": (
+        "a call of the network set appears among the main set's rows",
+        [("data/all.jsonl", '"arguments":"--repo northwind/notifier --state all --limit 100","target":"northwind/notifier","tool":"github.list_pull_requests"',
+          '"arguments":"{\\"config\\": \\"wireless\\"}","target":"core-lab-05","tool":"uci_show"')],
+        [NET + "Separation.test_no_call_of_the_set_is_in_the_main_set"], "netdata"),
     "row-source-wrong": (
         "rows claim source 'model' instead of 'construct'",
         [("gen/common.py", '"source": "construct",', '"source": "model",')],
@@ -328,6 +376,15 @@ def main(argv: list[str]) -> int:
             tree = Path(tmp) / name
             copy_repo(tree)
             if kind == "gen-nobuild":
+                apply(tree, patches)
+            elif kind == "net":
+                apply(tree, patches)
+                b = sh([PY, "-m", "gen.network_agents"], tree)
+                if b.returncode:
+                    print(f"NOT RED   {name}: the broken generator does not build: {first_failure(b.stderr)}")
+                    bad += 1
+                    continue
+            elif kind == "netdata":
                 apply(tree, patches)
             elif kind == "gen":
                 apply(tree, patches)
